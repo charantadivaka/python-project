@@ -10,6 +10,7 @@ import { BookingWizardPage } from "../features/booking/pages/BookingWizardPage";
 import { LocationDetailPage } from "../features/locations/pages/LocationDetailPage";
 import { LocationsPage } from "../features/locations/pages/LocationsPage";
 import { LiveTicketPage } from "../features/queue/pages/LiveTicketPage";
+import { LobbyDisplayPage } from "../features/queue/pages/LobbyDisplayPage";
 import { QueueCheckInPage } from "../features/queue/pages/QueueCheckInPage";
 import { HomePage } from "./HomePage";
 import { Layout } from "./Layout";
@@ -26,6 +27,7 @@ function PlaceholderPage({ title, description }: { title: string; description: s
 export function AppRoutes() {
   return (
     <Routes>
+      <Route path="/display/:locationSlug" element={<LobbyDisplayPage />} />
       <Route element={<Layout />}>
         <Route path="/" element={<HomePage />} />
         <Route path="/locations" element={<LocationsPage />} />
