@@ -3,11 +3,16 @@ from datetime import datetime, timedelta, timezone
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
+from django.conf import settings
 from django.db import IntegrityError, transaction
 from django.shortcuts import get_object_or_404
 
 from apps.accounts.models import User
-from apps.appointments.exceptions import InvalidBookingWindowError, SlotConflictError
+from apps.appointments.exceptions import (
+    AppointmentPermissionError,
+    InvalidBookingWindowError,
+    SlotConflictError,
+)
 from apps.appointments.locks import (
     SlotHoldResult,
     acquire_slot_hold,
@@ -188,3 +193,148 @@ def create_appointment(
         )
 
     return appointment
+
+
+MODIFIABLE_APPOINTMENT_STATUSES = {
+    Appointment.Status.PENDING,
+    Appointment.Status.CONFIRMED,
+    Appointment.Status.CHECKED_IN,
+}
+
+
+def _authorize_and_check_policy(
+    appointment: Appointment,
+    actor: User,
+    *,
+    now_utc: datetime | None = None,
+) -> datetime:
+    """Enforce ownership, modifiable status, and customer cutoff policy."""
+    is_privileged = (
+        actor.role in {User.Role.STAFF, User.Role.PROVIDER, User.Role.ADMIN}
+        or actor.is_superuser
+    )
+    if not is_privileged and appointment.customer_id != actor.id:
+        raise AppointmentPermissionError(
+            "You do not have permission to modify this appointment."
+        )
+
+    if appointment.status not in MODIFIABLE_APPOINTMENT_STATUSES:
+        raise InvalidBookingWindowError(
+            f"Appointments with status '{appointment.status}' cannot be modified.",
+            code="invalid_status",
+        )
+
+    effective_now = now_utc or datetime.now(timezone.utc)
+    cutoff = timedelta(minutes=settings.APPOINTMENT_CANCELLATION_CUTOFF_MINUTES)
+    if not is_privileged and (appointment.start_at - effective_now) < cutoff:
+        raise InvalidBookingWindowError(
+            "Changes must be made at least "
+            f"{settings.APPOINTMENT_CANCELLATION_CUTOFF_MINUTES} minutes before start time.",
+            code="cutoff_exceeded",
+        )
+
+    return effective_now
+
+
+@transaction.atomic
+def cancel_appointment(
+    *,
+    appointment_id: UUID,
+    actor: User,
+    reason: str = "",
+    now_utc: datetime | None = None,
+) -> Appointment:
+    """Cancel an appointment and release its slot if within allowed policy."""
+    appointment = get_object_or_404(
+        Appointment.objects.select_for_update().select_related(
+            "location", "service", "provider", "customer"
+        ),
+        id=appointment_id,
+    )
+    effective_now = _authorize_and_check_policy(
+        appointment, actor, now_utc=now_utc
+    )
+
+    appointment.status = Appointment.Status.CANCELLED
+    appointment.cancellation_reason = reason.strip()
+    appointment.cancelled_at = effective_now
+    appointment.save(update_fields=["status", "cancellation_reason", "cancelled_at", "updated_at"])
+    return appointment
+
+
+@transaction.atomic
+def reschedule_appointment(
+    *,
+    appointment_id: UUID,
+    actor: User,
+    new_start_at: datetime,
+    new_provider_id: UUID | None = None,
+    hold_token: str | None = None,
+    now_utc: datetime | None = None,
+) -> Appointment:
+    """Atomically swap an appointment to a new slot, rolling back if the target conflicts."""
+    existing = get_object_or_404(
+        Appointment.objects.select_for_update().select_related(
+            "location", "service", "provider", "customer"
+        ),
+        id=appointment_id,
+    )
+    effective_now = _authorize_and_check_policy(existing, actor, now_utc=now_utc)
+
+    target_provider_id = new_provider_id or existing.provider_id
+    target_provider = get_object_or_404(
+        Provider.objects.select_for_update().select_related("location"),
+        id=target_provider_id,
+    )
+
+    # Cancel original first inside the atomic block so moving onto an adjacent/overlapping
+    # time with the same provider is allowed, and any failure rolls this back automatically.
+    existing.status = Appointment.Status.CANCELLED
+    existing.cancellation_reason = "Rescheduled to a new time slot."
+    existing.cancelled_at = effective_now
+    existing.save(
+        update_fields=["status", "cancellation_reason", "cancelled_at", "updated_at"]
+    )
+
+    utc_start, utc_end, effective_range = _validate_provider_and_service_window(
+        provider=target_provider,
+        service=existing.service,
+        start_at=new_start_at,
+        now_utc=effective_now,
+    )
+
+    verify_slot_hold_for_booking(
+        provider_id=target_provider.id,
+        start_at=utc_start,
+        user_id=existing.customer_id,
+        hold_token=hold_token,
+    )
+
+    try:
+        replacement = Appointment.objects.create(
+            customer=existing.customer,
+            provider=target_provider,
+            service=existing.service,
+            location=target_provider.location,
+            start_at=utc_start,
+            end_at=utc_end,
+            effective_range=effective_range,
+            status=Appointment.Status.CONFIRMED,
+            notes=existing.notes,
+            rescheduled_from=existing,
+        )
+    except IntegrityError as exc:
+        raise SlotConflictError(
+            "Target slot is no longer available; original appointment was preserved."
+        ) from exc
+
+    if hold_token:
+        transaction.on_commit(
+            lambda: release_slot_hold(
+                provider_id=target_provider.id,
+                start_at=utc_start,
+                hold_token=hold_token,
+            )
+        )
+
+    return replacement

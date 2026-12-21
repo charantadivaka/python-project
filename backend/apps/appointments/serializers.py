@@ -24,6 +24,24 @@ class AppointmentCreateSerializer(serializers.Serializer):
     )
 
 
+class AppointmentCancelSerializer(serializers.Serializer):
+    """Input payload for cancelling an appointment."""
+
+    reason = serializers.CharField(
+        required=False, allow_blank=True, max_length=255, default=""
+    )
+
+
+class AppointmentRescheduleSerializer(serializers.Serializer):
+    """Input payload for atomically rescheduling an appointment."""
+
+    start_at = serializers.DateTimeField()
+    provider = serializers.UUIDField(required=False, allow_null=True, default=None)
+    hold_token = serializers.CharField(
+        required=False, allow_blank=True, allow_null=True, default=None
+    )
+
+
 class AppointmentSerializer(serializers.ModelSerializer):
     """Detailed read representation of an appointment."""
 

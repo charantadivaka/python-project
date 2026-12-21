@@ -11,11 +11,18 @@ from apps.accounts.models import User
 from apps.appointments.exceptions import BookingError
 from apps.appointments.models import ACTIVE_APPOINTMENT_STATUSES, Appointment
 from apps.appointments.serializers import (
+    AppointmentCancelSerializer,
     AppointmentCreateSerializer,
+    AppointmentRescheduleSerializer,
     AppointmentSerializer,
     SlotHoldCreateSerializer,
 )
-from apps.appointments.services import create_appointment, hold_slot
+from apps.appointments.services import (
+    cancel_appointment,
+    create_appointment,
+    hold_slot,
+    reschedule_appointment,
+)
 
 
 def _error_response(exc: BookingError) -> Response:
@@ -130,3 +137,48 @@ class AppointmentDetailView(generics.RetrieveAPIView):
         if not is_privileged and appointment.customer_id != user.id:
             raise PermissionDenied("You do not have permission to view this appointment.")
         return appointment
+
+
+class AppointmentCancelView(APIView):
+    """Cancel an appointment if permitted by ownership and cutoff policy."""
+
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request: Request, pk) -> Response:
+        serializer = AppointmentCancelSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        try:
+            appointment = cancel_appointment(
+                appointment_id=pk,
+                actor=request.user,
+                reason=serializer.validated_data["reason"],
+            )
+        except BookingError as exc:
+            return _error_response(exc)
+
+        return Response(AppointmentSerializer(appointment).data, status=status.HTTP_200_OK)
+
+
+class AppointmentRescheduleView(APIView):
+    """Atomically reschedule an appointment to a new time slot."""
+
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request: Request, pk) -> Response:
+        serializer = AppointmentRescheduleSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+
+        try:
+            replacement = reschedule_appointment(
+                appointment_id=pk,
+                actor=request.user,
+                new_start_at=data["start_at"],
+                new_provider_id=data.get("provider"),
+                hold_token=data.get("hold_token") or None,
+            )
+        except BookingError as exc:
+            return _error_response(exc)
+
+        return Response(AppointmentSerializer(replacement).data, status=status.HTTP_200_OK)
