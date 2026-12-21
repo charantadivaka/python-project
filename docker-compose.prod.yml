@@ -1,0 +1,58 @@
+# Production-like local override for testing built prod containers:
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up --build
+
+services:
+  backend:
+    build:
+      context: ./backend
+      target: prod
+    environment:
+      ENVIRONMENT: production-local
+      DJANGO_SETTINGS_MODULE: config.settings.production
+      DJANGO_DEBUG: "False"
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-local-prod-smoke-test-secret-key-min-32-chars}
+      DJANGO_ALLOWED_HOSTS: localhost,127.0.0.1,backend
+      CORS_ALLOWED_ORIGINS: http://localhost:8080,http://127.0.0.1:8080
+      CSRF_TRUSTED_ORIGINS: http://localhost:8080,http://127.0.0.1:8080
+      USE_S3: "False"
+      RUN_MIGRATIONS: "true"
+      UVICORN_RELOAD: "false"
+      UVICORN_WORKERS: "2"
+    volumes: []
+
+  celery_worker:
+    build:
+      context: ./backend
+      target: prod
+    environment:
+      ENVIRONMENT: production-local
+      DJANGO_SETTINGS_MODULE: config.settings.production
+      DJANGO_DEBUG: "False"
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-local-prod-smoke-test-secret-key-min-32-chars}
+      DJANGO_ALLOWED_HOSTS: localhost,127.0.0.1,backend
+      USE_S3: "False"
+    volumes: []
+
+  celery_beat:
+    build:
+      context: ./backend
+      target: prod
+    environment:
+      ENVIRONMENT: production-local
+      DJANGO_SETTINGS_MODULE: config.settings.production
+      DJANGO_DEBUG: "False"
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-local-prod-smoke-test-secret-key-min-32-chars}
+      DJANGO_ALLOWED_HOSTS: localhost,127.0.0.1,backend
+      USE_S3: "False"
+    volumes: []
+
+  frontend:
+    build:
+      context: ./frontend
+      target: prod
+      args:
+        VITE_API_BASE_URL: http://localhost:8000/api/v1
+        VITE_WS_BASE_URL: ws://localhost:8000/ws
+    volumes: []
+    ports:
+      - "8080:80"
