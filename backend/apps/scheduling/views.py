@@ -1,20 +1,25 @@
 """Views for public provider directory and schedule management."""
 from django.db.models import QuerySet
 from django.shortcuts import get_object_or_404
-from rest_framework import generics, viewsets
+from rest_framework import generics, status, viewsets
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import AllowAny
+from rest_framework.request import Request
+from rest_framework.response import Response
+from rest_framework.views import APIView
 
 from apps.accounts.models import User
 from apps.accounts.permissions import IsAdmin, IsProviderOrStaffOrAdmin
-from apps.organizations.models import Location
+from apps.organizations.models import Location, Service
 from apps.scheduling.models import AvailabilityRule, Provider, TimeOff
 from apps.scheduling.serializers import (
     AvailabilityRuleSerializer,
     ProviderAdminSerializer,
     ProviderPublicSerializer,
+    SlotQuerySerializer,
     TimeOffSerializer,
 )
+from apps.scheduling.slot_engine import compute_available_slots
 
 
 class PublicLocationProviderListView(generics.ListAPIView):
@@ -110,4 +115,55 @@ class TimeOffViewSet(_BaseProviderScopedScheduleViewSet):
     def get_queryset(self) -> QuerySet[TimeOff]:
         return self._scope_queryset(
             TimeOff.objects.select_related("provider", "provider__location")
+        )
+
+
+class AvailableSlotsView(APIView):
+    """Return available appointment slots for a branch, service, and local date."""
+
+    permission_classes = [AllowAny]
+
+    def get(self, request: Request) -> Response:
+        query_serializer = SlotQuerySerializer(data=request.query_params)
+        query_serializer.is_valid(raise_exception=True)
+        params = query_serializer.validated_data
+
+        location = get_object_or_404(
+            Location,
+            slug=params["location"],
+            is_active=True,
+        )
+        service = get_object_or_404(
+            Service,
+            id=params["service"],
+            location=location,
+            is_active=True,
+        )
+
+        slots = compute_available_slots(
+            location=location,
+            service=service,
+            target_date=params["date"],
+            provider_id=params.get("provider"),
+        )
+
+        return Response(
+            {
+                "location": location.slug,
+                "timezone": location.timezone,
+                "service": str(service.id),
+                "date": params["date"].isoformat(),
+                "slots": [
+                    {
+                        "provider_id": slot.provider_id,
+                        "provider_name": slot.provider_name,
+                        "start_at": slot.start_at.isoformat().replace("+00:00", "Z"),
+                        "end_at": slot.end_at.isoformat().replace("+00:00", "Z"),
+                        "local_start": slot.local_start,
+                        "local_end": slot.local_end,
+                    }
+                    for slot in slots
+                ],
+            },
+            status=status.HTTP_200_OK,
         )

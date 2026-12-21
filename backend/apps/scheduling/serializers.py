@@ -153,3 +153,13 @@ class TimeOffSerializer(serializers.ModelSerializer):
                 {"end_at": "end_at must be strictly after start_at."}
             )
         return attrs
+
+
+class SlotQuerySerializer(serializers.Serializer):
+    """Validate query parameters for available slot lookups."""
+
+    location = serializers.SlugField()
+    service = serializers.UUIDField()
+    date = serializers.DateField()
+    provider = serializers.UUIDField(required=False)
+

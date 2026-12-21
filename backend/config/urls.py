@@ -4,12 +4,13 @@ from django.conf.urls.static import static
 from django.contrib import admin
 from django.urls import include, path
 
-from apps.scheduling.views import PublicLocationProviderListView
+from apps.scheduling.views import AvailableSlotsView, PublicLocationProviderListView
 
 urlpatterns = [
     path("admin/", admin.site.urls),
     path("api/v1/", include("apps.core.urls")),
     path("api/v1/auth/", include("apps.accounts.urls")),
+    path("api/v1/slots/", AvailableSlotsView.as_view(), name="available-slots"),
     path(
         "api/v1/locations/<slug:slug>/providers/",
         PublicLocationProviderListView.as_view(),
