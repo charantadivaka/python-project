@@ -12,17 +12,9 @@ import { LocationsPage } from "../features/locations/pages/LocationsPage";
 import { LiveTicketPage } from "../features/queue/pages/LiveTicketPage";
 import { LobbyDisplayPage } from "../features/queue/pages/LobbyDisplayPage";
 import { QueueCheckInPage } from "../features/queue/pages/QueueCheckInPage";
+import { StaffDeskPage } from "../features/staff/pages/StaffDeskPage";
 import { HomePage } from "./HomePage";
 import { Layout } from "./Layout";
-
-function PlaceholderPage({ title, description }: { title: string; description: string }) {
-  return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-8 shadow-sm">
-      <h1 className="text-2xl font-bold text-slate-900">{title}</h1>
-      <p className="mt-2 text-sm text-slate-600">{description}</p>
-    </div>
-  );
-}
 
 export function AppRoutes() {
   return (
@@ -72,10 +64,7 @@ export function AppRoutes() {
           path="/staff"
           element={
             <ProtectedRoute allowedRoles={["STAFF", "PROVIDER", "ADMIN"]}>
-              <PlaceholderPage
-                title="Staff & Provider Desk"
-                description="Live queue calling and today's schedule console arrive in Phase 3."
-              />
+              <StaffDeskPage />
             </ProtectedRoute>
           }
         />
