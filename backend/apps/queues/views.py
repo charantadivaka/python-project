@@ -14,7 +14,6 @@ from apps.appointments.exceptions import BookingError
 from apps.appointments.models import Appointment
 from apps.appointments.serializers import AppointmentSerializer
 from apps.organizations.models import Location
-from apps.queues.eta import get_active_counter_count
 from apps.queues.exceptions import QueueError
 from apps.queues.models import QueueEntry
 from apps.queues.serializers import (
@@ -35,6 +34,7 @@ from apps.queues.services import (
     skip_queue_entry,
     start_queue_service,
 )
+from apps.queues.snapshots import build_board_snapshot
 
 
 def _queue_error_response(exc: QueueError | BookingError) -> Response:
@@ -42,34 +42,6 @@ def _queue_error_response(exc: QueueError | BookingError) -> Response:
         {"detail": exc.message, "code": exc.code},
         status=exc.status_code,
     )
-
-
-def build_board_snapshot(location: Location) -> dict:
-    """Build serialized lobby board snapshot for REST and WebSocket delivery."""
-    today = branch_local_today(location)
-    entries = list(
-        QueueEntry.objects.filter(location=location, queue_date=today)
-        .select_related("location", "service", "provider")
-        .order_by("-priority_score", "joined_at")
-    )
-    now_serving = [
-        e
-        for e in entries
-        if e.status in {QueueEntry.Status.CALLED, QueueEntry.Status.IN_SERVICE}
-    ]
-    waiting = [e for e in entries if e.status == QueueEntry.Status.WAITING]
-    skipped = [e for e in entries if e.status == QueueEntry.Status.SKIPPED]
-
-    return {
-        "location": location.slug,
-        "location_name": location.name,
-        "timezone": location.timezone,
-        "queue_date": today.isoformat(),
-        "active_counters": get_active_counter_count(location.id),
-        "now_serving": QueueEntrySerializer(now_serving, many=True).data,
-        "waiting": QueueEntrySerializer(waiting, many=True).data,
-        "skipped": QueueEntrySerializer(skipped, many=True).data,
-    }
 
 
 class JoinWalkInQueueView(APIView):

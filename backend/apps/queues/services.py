@@ -1,7 +1,6 @@
 """Atomic queue operations: token generation, walk-ins, check-in, and desk controls."""
 from datetime import date, datetime, timedelta, timezone
 from uuid import UUID
-from zoneinfo import ZoneInfo
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
@@ -11,6 +10,8 @@ from apps.accounts.models import User
 from apps.appointments.exceptions import AppointmentPermissionError
 from apps.appointments.models import Appointment
 from apps.organizations.models import Location, Service
+from apps.queues.broadcasters import schedule_queue_broadcast
+from apps.queues.eta import branch_local_today
 from apps.queues.exceptions import (
     InvalidQueueTransitionError,
     QueueCapacityError,
@@ -21,12 +22,6 @@ from apps.scheduling.models import Provider
 
 SCHEDULED_CHECKIN_PRIORITY = 100
 WALKIN_PRIORITY = 0
-
-
-def branch_local_today(location: Location, now_utc: datetime | None = None) -> date:
-    """Return current calendar date in the branch's IANA timezone."""
-    effective_now = now_utc or datetime.now(timezone.utc)
-    return effective_now.astimezone(ZoneInfo(location.timezone)).date()
 
 
 def _is_privileged(user: User) -> bool:
@@ -107,7 +102,7 @@ def join_walkin_queue(
     linked_customer = None if (is_staff_actor and customer_name.strip()) else actor
 
     token = _generate_next_token(location, service, today)
-    return QueueEntry.objects.create(
+    entry = QueueEntry.objects.create(
         location=location,
         service=service,
         provider=provider,
@@ -119,6 +114,8 @@ def join_walkin_queue(
         priority_score=WALKIN_PRIORITY,
         status=QueueEntry.Status.WAITING,
     )
+    schedule_queue_broadcast(location.id, [str(entry.id)])
+    return entry
 
 
 @transaction.atomic
@@ -167,7 +164,7 @@ def checkin_appointment(
     appointment.status = Appointment.Status.CHECKED_IN
     appointment.save(update_fields=["status", "updated_at"])
 
-    return QueueEntry.objects.create(
+    entry = QueueEntry.objects.create(
         location=location,
         service=appointment.service,
         provider=appointment.provider,
@@ -180,6 +177,8 @@ def checkin_appointment(
         priority_score=SCHEDULED_CHECKIN_PRIORITY,
         status=QueueEntry.Status.WAITING,
     )
+    schedule_queue_broadcast(location.id, [str(entry.id)])
+    return entry
 
 
 def _transition_entry(
@@ -245,6 +244,7 @@ def call_next_entry(
             "updated_at",
         ]
     )
+    schedule_queue_broadcast(location.id, [str(next_entry.id)])
     return next_entry
 
 
@@ -268,6 +268,7 @@ def start_queue_service(
         entry.appointment.status = Appointment.Status.IN_SERVICE
         entry.appointment.save(update_fields=["status", "updated_at"])
 
+    schedule_queue_broadcast(entry.location_id, [str(entry.id)])
     return entry
 
 
@@ -291,6 +292,7 @@ def complete_queue_service(
         entry.appointment.status = Appointment.Status.COMPLETED
         entry.appointment.save(update_fields=["status", "updated_at"])
 
+    schedule_queue_broadcast(entry.location_id, [str(entry.id)])
     return entry
 
 
@@ -300,6 +302,7 @@ def skip_queue_entry(*, entry_id: UUID, actor: User) -> QueueEntry:
     entry = get_object_or_404(QueueEntry.objects.select_for_update(), id=entry_id)
     _transition_entry(entry, QueueEntry.Status.SKIPPED)
     entry.save(update_fields=["status", "updated_at"])
+    schedule_queue_broadcast(entry.location_id, [str(entry.id)])
     return entry
 
 
@@ -327,6 +330,7 @@ def recall_queue_entry(
     entry.save(
         update_fields=["status", "called_at", "recall_count", "counter_label", "updated_at"]
     )
+    schedule_queue_broadcast(entry.location_id, [str(entry.id)])
     return entry
 
 
@@ -344,6 +348,7 @@ def mark_queue_no_show(*, entry_id: UUID, actor: User) -> QueueEntry:
         entry.appointment.status = Appointment.Status.NO_SHOW
         entry.appointment.save(update_fields=["status", "updated_at"])
 
+    schedule_queue_broadcast(entry.location_id, [str(entry.id)])
     return entry
 
 
@@ -357,4 +362,5 @@ def cancel_queue_entry(*, entry_id: UUID, actor: User) -> QueueEntry:
         )
     _transition_entry(entry, QueueEntry.Status.CANCELLED)
     entry.save(update_fields=["status", "updated_at"])
+    schedule_queue_broadcast(entry.location_id, [str(entry.id)])
     return entry

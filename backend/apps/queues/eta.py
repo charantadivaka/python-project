@@ -1,9 +1,18 @@
 """Dynamic Exponential Moving Average (EMA) wait-time estimation engine."""
+from datetime import date, datetime, timezone
+from zoneinfo import ZoneInfo
+
 from django.db.models import Q
 
-from apps.organizations.models import Service
+from apps.organizations.models import Location, Service
 from apps.queues.models import QueueEntry
 from apps.scheduling.models import Provider
+
+
+def branch_local_today(location: Location, now_utc: datetime | None = None) -> date:
+    """Return current calendar date in the branch's IANA timezone."""
+    effective_now = now_utc or datetime.now(timezone.utc)
+    return effective_now.astimezone(ZoneInfo(location.timezone)).date()
 
 
 def compute_ema_minutes(
