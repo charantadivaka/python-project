@@ -25,6 +25,7 @@ urlpatterns = [
     path("api/v1/admin/", include("apps.organizations.admin_urls")),
     path("api/v1/admin/", include("apps.scheduling.admin_urls")),
     path("api/v1/admin/", include("apps.notifications.admin_urls")),
+    path("api/v1/admin/", include("apps.analytics.urls")),
 ]
 
 if settings.DEBUG:
