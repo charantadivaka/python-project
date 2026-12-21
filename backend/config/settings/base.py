@@ -55,6 +55,7 @@ LOCAL_APPS: list[str] = [
     "apps.scheduling",
     "apps.appointments",
     "apps.queues",
+    "apps.notifications",
 ]
 
 INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + LOCAL_APPS
@@ -213,11 +214,17 @@ CHANNEL_LAYERS = {
 }
 
 # Notifications
+EMAIL_PROVIDER = os.getenv("EMAIL_PROVIDER", "django")
 EMAIL_BACKEND = os.getenv(
     "EMAIL_BACKEND", "django.core.mail.backends.console.EmailBackend"
 )
 DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", "noreply@example.com")
+AWS_SES_REGION_NAME = os.getenv("AWS_SES_REGION_NAME", "us-east-1")
 SMS_PROVIDER = os.getenv("SMS_PROVIDER", "console")
+AWS_SNS_REGION_NAME = os.getenv("AWS_SNS_REGION_NAME", "us-east-1")
+TWILIO_ACCOUNT_SID = os.getenv("TWILIO_ACCOUNT_SID", "")
+TWILIO_AUTH_TOKEN = os.getenv("TWILIO_AUTH_TOKEN", "")
+TWILIO_FROM_NUMBER = os.getenv("TWILIO_FROM_NUMBER", "")
 
 # Domain Defaults
 SLOT_HOLD_TTL_SECONDS = int(os.getenv("SLOT_HOLD_TTL_SECONDS", "300"))
