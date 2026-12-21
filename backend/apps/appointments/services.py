@@ -24,6 +24,8 @@ from apps.appointments.models import (
     Appointment,
     compute_effective_range,
 )
+from apps.notifications.models import NotificationLog
+from apps.notifications.tasks import schedule_appointment_notification
 from apps.organizations.models import Service
 from apps.scheduling.models import AvailabilityRule, Provider, TimeOff
 from apps.scheduling.slot_engine import local_window_to_utc
@@ -192,6 +194,9 @@ def create_appointment(
             )
         )
 
+    schedule_appointment_notification(
+        appointment.id, NotificationLog.EventType.BOOKING_CONFIRMED
+    )
     return appointment
 
 
@@ -259,6 +264,9 @@ def cancel_appointment(
     appointment.cancellation_reason = reason.strip()
     appointment.cancelled_at = effective_now
     appointment.save(update_fields=["status", "cancellation_reason", "cancelled_at", "updated_at"])
+    schedule_appointment_notification(
+        appointment.id, NotificationLog.EventType.CANCELLED
+    )
     return appointment
 
 
@@ -337,4 +345,7 @@ def reschedule_appointment(
             )
         )
 
+    schedule_appointment_notification(
+        replacement.id, NotificationLog.EventType.RESCHEDULED
+    )
     return replacement
