@@ -109,3 +109,63 @@ export interface TimeOffBlock {
   reason: string;
   created_at: string;
 }
+
+export interface AvailableSlot {
+  provider_id: string;
+  provider_name: string;
+  start_at: string;
+  end_at: string;
+  local_start: string;
+  local_end: string;
+}
+
+export interface SlotsResponse {
+  location: string;
+  timezone: string;
+  service: string;
+  date: string;
+  slots: AvailableSlot[];
+}
+
+export interface SlotHoldResponse {
+  hold_token: string;
+  provider: string;
+  start_at: string;
+  end_at: string;
+  expires_at: string;
+}
+
+export type AppointmentStatus =
+  | "PENDING"
+  | "CONFIRMED"
+  | "CHECKED_IN"
+  | "IN_SERVICE"
+  | "COMPLETED"
+  | "CANCELLED"
+  | "NO_SHOW";
+
+export interface AppointmentRecord {
+  id: string;
+  reference_code: string;
+  status: AppointmentStatus;
+  location: string;
+  location_name: string;
+  location_slug: string;
+  location_timezone: string;
+  service: string;
+  service_name: string;
+  duration_minutes: number;
+  provider: string;
+  provider_name: string;
+  customer: string;
+  customer_name: string;
+  customer_email: string;
+  start_at: string;
+  end_at: string;
+  notes: string;
+  rescheduled_from: string | null;
+  cancellation_reason: string;
+  cancelled_at: string | null;
+  created_at: string;
+  updated_at: string;
+}

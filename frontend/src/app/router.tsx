@@ -5,6 +5,7 @@ import { ProtectedRoute } from "../features/auth/ProtectedRoute";
 import { LoginPage } from "../features/auth/pages/LoginPage";
 import { ProfilePage } from "../features/auth/pages/ProfilePage";
 import { RegisterPage } from "../features/auth/pages/RegisterPage";
+import { BookingWizardPage } from "../features/booking/pages/BookingWizardPage";
 import { LocationDetailPage } from "../features/locations/pages/LocationDetailPage";
 import { LocationsPage } from "../features/locations/pages/LocationsPage";
 import { HomePage } from "./HomePage";
@@ -41,10 +42,7 @@ export function AppRoutes() {
           path="/book"
           element={
             <ProtectedRoute>
-              <PlaceholderPage
-                title="Book an Appointment"
-                description="Branch directory and live slot booking wizard arrive in Task 1.6 and Phase 2."
-              />
+              <BookingWizardPage />
             </ProtectedRoute>
           }
         />
