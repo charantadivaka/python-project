@@ -12,6 +12,8 @@ urlpatterns = [
     path("api/v1/auth/", include("apps.accounts.urls")),
     path("api/v1/slots/", AvailableSlotsView.as_view(), name="available-slots"),
     path("api/v1/appointments/", include("apps.appointments.urls")),
+    path("api/v1/queues/", include("apps.queues.urls")),
+    path("api/v1/staff/", include("apps.queues.staff_urls")),
     path(
         "api/v1/locations/<slug:slug>/providers/",
         PublicLocationProviderListView.as_view(),
