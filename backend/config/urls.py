@@ -13,6 +13,7 @@ urlpatterns = [
     path("api/v1/slots/", AvailableSlotsView.as_view(), name="available-slots"),
     path("api/v1/appointments/", include("apps.appointments.urls")),
     path("api/v1/queues/", include("apps.queues.urls")),
+    path("api/v1/notifications/", include("apps.notifications.urls")),
     path("api/v1/staff/", include("apps.queues.staff_urls")),
     path(
         "api/v1/locations/<slug:slug>/providers/",
@@ -23,6 +24,7 @@ urlpatterns = [
     path("api/v1/scheduling/", include("apps.scheduling.urls")),
     path("api/v1/admin/", include("apps.organizations.admin_urls")),
     path("api/v1/admin/", include("apps.scheduling.admin_urls")),
+    path("api/v1/admin/", include("apps.notifications.admin_urls")),
 ]
 
 if settings.DEBUG:

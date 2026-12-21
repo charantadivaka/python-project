@@ -1,8 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Building2, CalendarClock, Layers, Trash2 } from "lucide-react";
+import { Bell, Building2, CalendarClock, Layers, Trash2 } from "lucide-react";
 import { useState, type FormEvent } from "react";
 
 import { extractApiErrorMessage } from "../../../shared/api/client";
+import type {
+  NotificationChannel,
+  NotificationStatus,
+} from "../../../shared/api/types";
+import { fetchAdminNotifications } from "../../notifications/api";
 import {
   adminLocationsApi,
   adminProvidersApi,
@@ -11,7 +16,7 @@ import {
   timeOffApi,
 } from "../api";
 
-type AdminTab = "branches" | "services" | "schedules";
+type AdminTab = "branches" | "services" | "schedules" | "notifications";
 
 const DAY_NAMES = [
   "Monday",
@@ -50,6 +55,8 @@ export function AdminDashboardPage() {
   const [timeOffStart, setTimeOffStart] = useState("");
   const [timeOffEnd, setTimeOffEnd] = useState("");
   const [timeOffReason, setTimeOffReason] = useState("");
+  const [notifChannel, setNotifChannel] = useState<NotificationChannel | "">("");
+  const [notifStatus, setNotifStatus] = useState<NotificationStatus | "">("");
 
   const locationsQuery = useQuery({
     queryKey: ["admin-locations"],
@@ -76,6 +83,16 @@ export function AdminDashboardPage() {
     queryKey: ["admin-timeoff", selectedProviderId || "all"],
     queryFn: () => timeOffApi.list(selectedProviderId || undefined),
     enabled: activeTab === "schedules",
+  });
+
+  const adminNotificationsQuery = useQuery({
+    queryKey: ["admin-notifications", notifChannel, notifStatus],
+    queryFn: () =>
+      fetchAdminNotifications({
+        channel: notifChannel,
+        status: notifStatus,
+      }),
+    enabled: activeTab === "notifications",
   });
 
   const createLocationMut = useMutation({
@@ -235,6 +252,7 @@ export function AdminDashboardPage() {
     { id: "branches", label: "Branches", icon: Building2 },
     { id: "services", label: "Services", icon: Layers },
     { id: "schedules", label: "Providers & Schedules", icon: CalendarClock },
+    { id: "notifications", label: "Notifications", icon: Bell },
   ];
 
   return (
@@ -658,6 +676,83 @@ export function AdminDashboardPage() {
               </div>
             </div>
           </div>
+        </div>
+      )}
+
+      {activeTab === "notifications" && (
+        <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-lg font-semibold text-slate-900">
+              Notification Delivery Logs
+            </h2>
+            <div className="flex gap-2">
+              <select
+                aria-label="Filter Channel"
+                value={notifChannel}
+                onChange={(e) =>
+                  setNotifChannel(e.target.value as NotificationChannel | "")
+                }
+                className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm"
+              >
+                <option value="">All Channels</option>
+                <option value="EMAIL">Email</option>
+                <option value="SMS">SMS</option>
+              </select>
+              <select
+                aria-label="Filter Status"
+                value={notifStatus}
+                onChange={(e) =>
+                  setNotifStatus(e.target.value as NotificationStatus | "")
+                }
+                className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm"
+              >
+                <option value="">All Statuses</option>
+                <option value="SENT">Sent</option>
+                <option value="FAILED">Failed</option>
+                <option value="PENDING">Pending</option>
+                <option value="SKIPPED">Skipped</option>
+              </select>
+            </div>
+          </div>
+
+          {(adminNotificationsQuery.data?.length ?? 0) === 0 ? (
+            <p className="text-sm text-slate-500">No matching notification logs.</p>
+          ) : (
+            <div className="space-y-2.5">
+              {(adminNotificationsQuery.data ?? []).map((log) => (
+                <div
+                  key={log.id}
+                  className="rounded-xl border border-slate-200 p-4 text-sm"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <span className="rounded bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-700">
+                        {log.channel}
+                      </span>
+                      <span className="font-semibold text-slate-900">
+                        {log.event_type}
+                      </span>
+                      <span className="text-xs text-slate-500">
+                        → {log.recipient_address}
+                      </span>
+                    </div>
+                    <span
+                      className={`text-xs font-semibold ${
+                        log.status === "SENT"
+                          ? "text-emerald-700"
+                          : log.status === "FAILED"
+                            ? "text-rose-700"
+                            : "text-slate-600"
+                      }`}
+                    >
+                      {log.status}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-xs text-slate-600">{log.body}</p>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       )}
     </div>

@@ -214,3 +214,20 @@ export interface QueueBoardSnapshot {
   waiting: QueueEntryRecord[];
   skipped: QueueEntryRecord[];
 }
+
+export type NotificationChannel = "EMAIL" | "SMS";
+export type NotificationStatus = "PENDING" | "SENT" | "FAILED" | "SKIPPED";
+
+export interface NotificationLogRecord {
+  id: string;
+  channel: NotificationChannel;
+  event_type: string;
+  recipient_address: string;
+  subject: string;
+  body: string;
+  status: NotificationStatus;
+  provider_message_id: string;
+  error_message: string;
+  sent_at: string | null;
+  created_at: string;
+}
