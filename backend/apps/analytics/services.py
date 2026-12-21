@@ -1,4 +1,6 @@
 """Analytics aggregation queries with Redis caching and timezone awareness."""
+import csv
+import io
 import logging
 from collections import defaultdict
 from datetime import date, datetime, time, timedelta, timezone
@@ -439,3 +441,79 @@ def get_service_and_provider_breakdown(
         }
 
     return cached_analytics(cache_key, _build)
+
+
+def build_analytics_csv(
+    *,
+    start_date: date,
+    end_date: date,
+    location_slug: str = "",
+) -> str:
+    """Render overview KPIs, daily trends, and service breakdown into a CSV report."""
+    overview = get_overview_kpis(
+        start_date=start_date,
+        end_date=end_date,
+        location_slug=location_slug,
+    )
+    trends = get_daily_trends(
+        start_date=start_date,
+        end_date=end_date,
+        location_slug=location_slug,
+    )
+    breakdown = get_service_and_provider_breakdown(
+        start_date=start_date,
+        end_date=end_date,
+        location_slug=location_slug,
+    )
+
+    buffer = io.StringIO()
+    writer = csv.writer(buffer)
+
+    writer.writerow(["Section", "Metric", "Value"])
+    for key in (
+        "start_date",
+        "end_date",
+        "location",
+        "total_appointments",
+        "completed_appointments",
+        "cancelled_appointments",
+        "no_show_appointments",
+        "cancellation_rate_percent",
+        "no_show_rate_percent",
+        "utilization_percent",
+        "total_queue_entries",
+        "walkin_queue_entries",
+        "scheduled_queue_entries",
+        "avg_wait_minutes",
+        "avg_service_minutes",
+    ):
+        writer.writerow(["Overview", key, overview[key]])
+
+    writer.writerow([])
+    writer.writerow(["Date", "Bookings", "Completed", "Cancelled", "No Show", "Walk-Ins"])
+    for row in trends["series"]:
+        writer.writerow(
+            [
+                row["date"],
+                row["bookings"],
+                row["completed"],
+                row["cancelled"],
+                row["no_show"],
+                row["walkins"],
+            ]
+        )
+
+    writer.writerow([])
+    writer.writerow(["Service", "Branch", "Bookings", "Completed", "Estimated Revenue"])
+    for svc in breakdown["by_service"]:
+        writer.writerow(
+            [
+                svc["service_name"],
+                svc["location_name"],
+                svc["bookings"],
+                svc["completed"],
+                svc["estimated_revenue"],
+            ]
+        )
+
+    return buffer.getvalue()

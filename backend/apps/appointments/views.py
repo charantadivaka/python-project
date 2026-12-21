@@ -36,6 +36,7 @@ class HoldSlotView(APIView):
     """Acquire a short-lived soft hold on a slot before final booking confirmation."""
 
     permission_classes = [IsAuthenticated]
+    throttle_scope = "booking_hold"
 
     def post(self, request: Request) -> Response:
         serializer = SlotHoldCreateSerializer(data=request.data)

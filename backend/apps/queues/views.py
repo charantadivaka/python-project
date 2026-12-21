@@ -48,6 +48,7 @@ class JoinWalkInQueueView(APIView):
     """Join a branch walk-in queue."""
 
     permission_classes = [IsAuthenticated]
+    throttle_scope = "queue_join"
 
     def post(self, request: Request) -> Response:
         serializer = WalkInJoinSerializer(data=request.data)

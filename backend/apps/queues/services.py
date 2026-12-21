@@ -9,6 +9,7 @@ from django.shortcuts import get_object_or_404
 from apps.accounts.models import User
 from apps.appointments.exceptions import AppointmentPermissionError
 from apps.appointments.models import Appointment
+from apps.core.audit import record_audit_event
 from apps.notifications.tasks import schedule_queue_notifications
 from apps.organizations.models import Location, Service
 from apps.queues.broadcasters import schedule_queue_broadcast
@@ -351,6 +352,13 @@ def mark_queue_no_show(*, entry_id: UUID, actor: User) -> QueueEntry:
         entry.appointment.status = Appointment.Status.NO_SHOW
         entry.appointment.save(update_fields=["status", "updated_at"])
 
+    record_audit_event(
+        actor=actor,
+        action="QUEUE_NO_SHOW",
+        entity_type="QueueEntry",
+        entity_id=entry.id,
+        metadata={"token_number": entry.token_number, "location": entry.location.slug},
+    )
     schedule_queue_broadcast(entry.location_id, [str(entry.id)])
     return entry
 

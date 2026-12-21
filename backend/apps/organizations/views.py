@@ -5,6 +5,7 @@ from rest_framework import generics, viewsets
 from rest_framework.permissions import AllowAny
 
 from apps.accounts.permissions import IsAdmin
+from apps.core.audit import record_audit_event
 from apps.organizations.models import Location, Service
 from apps.organizations.serializers import LocationSerializer, ServiceSerializer
 
@@ -44,19 +45,55 @@ class PublicLocationServiceListView(generics.ListAPIView):
         ).select_related("location")
 
 
-class AdminLocationViewSet(viewsets.ModelViewSet):
+class _AuditedAdminModelViewSet(viewsets.ModelViewSet):
+    """Record AuditLog events on admin create/update/delete mutations."""
+
+    audit_entity_type: str = ""
+
+    def perform_create(self, serializer) -> None:
+        instance = serializer.save()
+        record_audit_event(
+            actor=self.request.user,
+            action=f"ADMIN_{self.audit_entity_type.upper()}_CREATED",
+            entity_type=self.audit_entity_type,
+            entity_id=instance.id,
+        )
+
+    def perform_update(self, serializer) -> None:
+        instance = serializer.save()
+        record_audit_event(
+            actor=self.request.user,
+            action=f"ADMIN_{self.audit_entity_type.upper()}_UPDATED",
+            entity_type=self.audit_entity_type,
+            entity_id=instance.id,
+        )
+
+    def perform_destroy(self, instance) -> None:
+        entity_id = instance.id
+        instance.delete()
+        record_audit_event(
+            actor=self.request.user,
+            action=f"ADMIN_{self.audit_entity_type.upper()}_DELETED",
+            entity_type=self.audit_entity_type,
+            entity_id=entity_id,
+        )
+
+
+class AdminLocationViewSet(_AuditedAdminModelViewSet):
     """Admin CRUD operations for branch locations."""
 
     permission_classes = [IsAdmin]
     serializer_class = LocationSerializer
     queryset = Location.objects.all()
+    audit_entity_type = "Location"
 
 
-class AdminServiceViewSet(viewsets.ModelViewSet):
+class AdminServiceViewSet(_AuditedAdminModelViewSet):
     """Admin CRUD operations for branch services."""
 
     permission_classes = [IsAdmin]
     serializer_class = ServiceSerializer
+    audit_entity_type = "Service"
 
     def get_queryset(self) -> QuerySet[Service]:
         queryset = Service.objects.select_related("location").all()

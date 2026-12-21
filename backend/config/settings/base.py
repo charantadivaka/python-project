@@ -162,10 +162,14 @@ REST_FRAMEWORK = {
     "DEFAULT_THROTTLE_CLASSES": (
         "rest_framework.throttling.AnonRateThrottle",
         "rest_framework.throttling.UserRateThrottle",
+        "rest_framework.throttling.ScopedRateThrottle",
     ),
     "DEFAULT_THROTTLE_RATES": {
         "anon": "60/minute",
         "user": "240/minute",
+        "auth_burst": "20/minute",
+        "booking_hold": "30/minute",
+        "queue_join": "20/minute",
     },
 }
 

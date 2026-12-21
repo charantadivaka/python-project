@@ -4,11 +4,16 @@ import logging
 import redis
 from django.conf import settings
 from django.db import DatabaseError, connection
-from rest_framework import status
+from django.db.models import QuerySet
+from rest_framework import generics, status
 from rest_framework.permissions import AllowAny
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
+
+from apps.accounts.permissions import IsAdmin
+from apps.core.models import AuditLog
+from apps.core.serializers import AuditLogSerializer
 
 logger = logging.getLogger(__name__)
 
@@ -63,3 +68,20 @@ class HealthCheckView(APIView):
             },
             status=http_status,
         )
+
+
+class AdminAuditLogListView(generics.ListAPIView):
+    """Admin endpoint for reviewing platform audit trail logs."""
+
+    permission_classes = [IsAdmin]
+    serializer_class = AuditLogSerializer
+
+    def get_queryset(self) -> QuerySet[AuditLog]:
+        queryset = AuditLog.objects.select_related("actor").all()
+        action = self.request.query_params.get("action")
+        entity_type = self.request.query_params.get("entity_type")
+        if action:
+            queryset = queryset.filter(action=action)
+        if entity_type:
+            queryset = queryset.filter(entity_type=entity_type)
+        return queryset

@@ -24,6 +24,7 @@ from apps.appointments.models import (
     Appointment,
     compute_effective_range,
 )
+from apps.core.audit import record_audit_event
 from apps.notifications.models import NotificationLog
 from apps.notifications.tasks import schedule_appointment_notification
 from apps.organizations.models import Service
@@ -264,6 +265,16 @@ def cancel_appointment(
     appointment.cancellation_reason = reason.strip()
     appointment.cancelled_at = effective_now
     appointment.save(update_fields=["status", "cancellation_reason", "cancelled_at", "updated_at"])
+    record_audit_event(
+        actor=actor,
+        action="APPOINTMENT_CANCELLED",
+        entity_type="Appointment",
+        entity_id=appointment.id,
+        metadata={
+            "reference_code": appointment.reference_code,
+            "reason": appointment.cancellation_reason,
+        },
+    )
     schedule_appointment_notification(
         appointment.id, NotificationLog.EventType.CANCELLED
     )
@@ -347,5 +358,15 @@ def reschedule_appointment(
 
     schedule_appointment_notification(
         replacement.id, NotificationLog.EventType.RESCHEDULED
+    )
+    record_audit_event(
+        actor=actor,
+        action="APPOINTMENT_RESCHEDULED",
+        entity_type="Appointment",
+        entity_id=replacement.id,
+        metadata={
+            "previous_appointment_id": str(existing.id),
+            "new_reference_code": replacement.reference_code,
+        },
     )
     return replacement
