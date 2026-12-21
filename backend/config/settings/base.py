@@ -53,6 +53,7 @@ LOCAL_APPS: list[str] = [
     "apps.accounts",
     "apps.organizations",
     "apps.scheduling",
+    "apps.appointments",
 ]
 
 INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + LOCAL_APPS
