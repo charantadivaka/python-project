@@ -1,6 +1,7 @@
 import { Route, Routes } from "react-router-dom";
 
 import { AdminDashboardPage } from "../features/admin/pages/AdminDashboardPage";
+import { MyAppointmentsPage } from "../features/appointments/pages/MyAppointmentsPage";
 import { ProtectedRoute } from "../features/auth/ProtectedRoute";
 import { LoginPage } from "../features/auth/pages/LoginPage";
 import { ProfilePage } from "../features/auth/pages/ProfilePage";
@@ -50,10 +51,7 @@ export function AppRoutes() {
           path="/my-appointments"
           element={
             <ProtectedRoute>
-              <PlaceholderPage
-                title="My Appointments"
-                description="Upcoming bookings, QR check-in passes, rescheduling, and cancellations arrive in Phase 2."
-              />
+              <MyAppointmentsPage />
             </ProtectedRoute>
           }
         />
