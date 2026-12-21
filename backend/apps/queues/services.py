@@ -9,6 +9,7 @@ from django.shortcuts import get_object_or_404
 from apps.accounts.models import User
 from apps.appointments.exceptions import AppointmentPermissionError
 from apps.appointments.models import Appointment
+from apps.notifications.tasks import schedule_queue_notifications
 from apps.organizations.models import Location, Service
 from apps.queues.broadcasters import schedule_queue_broadcast
 from apps.queues.eta import branch_local_today
@@ -245,6 +246,7 @@ def call_next_entry(
         ]
     )
     schedule_queue_broadcast(location.id, [str(next_entry.id)])
+    schedule_queue_notifications(next_entry.id)
     return next_entry
 
 
@@ -331,6 +333,7 @@ def recall_queue_entry(
         update_fields=["status", "called_at", "recall_count", "counter_label", "updated_at"]
     )
     schedule_queue_broadcast(entry.location_id, [str(entry.id)])
+    schedule_queue_notifications(entry.id)
     return entry
 
 

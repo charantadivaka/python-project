@@ -10,9 +10,15 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.appointments.models import Appointment
-from apps.notifications.messages import render_appointment_message
+from apps.notifications.messages import (
+    render_appointment_message,
+    render_queue_called_message,
+    render_queue_nearby_message,
+)
 from apps.notifications.models import NotificationLog
 from apps.notifications.providers import deliver_email, deliver_sms
+from apps.queues.eta import compute_ticket_position_and_eta
+from apps.queues.models import QueueEntry
 
 logger = logging.getLogger(__name__)
 
@@ -264,3 +270,122 @@ def sweep_stale_appointments(now_iso: str | None = None) -> int:
             appt.save(update_fields=["status", "updated_at"])
 
     return len(stale)
+
+
+def _fanout_queue_entry_notification(
+    entry: QueueEntry,
+    *,
+    event_type: str,
+    subject: str,
+    body: str,
+    idempotency_scope: str,
+) -> int:
+    """Send Email/SMS for a queue ticket respecting customer preferences or walk-in phone."""
+    dispatched = 0
+    customer = entry.customer
+
+    if customer is not None:
+        if customer.email_notifications_enabled and customer.email:
+            send_notification_task.delay(
+                channel=NotificationLog.Channel.EMAIL,
+                event_type=event_type,
+                recipient_address=customer.email,
+                subject=subject,
+                body=body,
+                idempotency_key=f"queue:{entry.id}:{event_type}:{idempotency_scope}:EMAIL",
+                recipient_user_id=str(customer.id),
+                queue_entry_id=str(entry.id),
+            )
+            dispatched += 1
+
+        sms_target = entry.customer_phone or customer.phone_number
+        if customer.sms_notifications_enabled and sms_target:
+            send_notification_task.delay(
+                channel=NotificationLog.Channel.SMS,
+                event_type=event_type,
+                recipient_address=sms_target,
+                subject="",
+                body=body,
+                idempotency_key=f"queue:{entry.id}:{event_type}:{idempotency_scope}:SMS",
+                recipient_user_id=str(customer.id),
+                queue_entry_id=str(entry.id),
+            )
+            dispatched += 1
+    elif entry.customer_phone:
+        send_notification_task.delay(
+            channel=NotificationLog.Channel.SMS,
+            event_type=event_type,
+            recipient_address=entry.customer_phone,
+            subject="",
+            body=body,
+            idempotency_key=f"queue:{entry.id}:{event_type}:{idempotency_scope}:SMS",
+            queue_entry_id=str(entry.id),
+        )
+        dispatched += 1
+
+    return dispatched
+
+
+@shared_task(bind=True, max_retries=2)
+def dispatch_queue_notifications_task(self, called_entry_id: str) -> dict[str, int]:
+    """Notify the called ticket and the ticket now at waiting position #2."""
+    called_entry = (
+        QueueEntry.objects.filter(id=called_entry_id)
+        .select_related("location", "service", "provider", "customer")
+        .first()
+    )
+    if called_entry is None:
+        return {"called": 0, "nearby": 0}
+
+    called_count = 0
+    nearby_count = 0
+
+    if called_entry.status == QueueEntry.Status.CALLED:
+        subj, body = render_queue_called_message(called_entry)
+        called_count = _fanout_queue_entry_notification(
+            called_entry,
+            event_type=NotificationLog.EventType.QUEUE_CALLED,
+            subject=subj,
+            body=body,
+            idempotency_scope=f"recall-{called_entry.recall_count}",
+        )
+
+    waiting_entries = list(
+        QueueEntry.objects.filter(
+            location_id=called_entry.location_id,
+            queue_date=called_entry.queue_date,
+            status=QueueEntry.Status.WAITING,
+        )
+        .select_related("location", "service", "provider", "customer")
+        .order_by("-priority_score", "joined_at")[:2]
+    )
+    if len(waiting_entries) == 2:
+        nearby_entry = waiting_entries[1]
+        _, eta_minutes = compute_ticket_position_and_eta(nearby_entry)
+        subj, body = render_queue_nearby_message(nearby_entry, eta_minutes)
+        nearby_count = _fanout_queue_entry_notification(
+            nearby_entry,
+            event_type=NotificationLog.EventType.QUEUE_NEARBY,
+            subject=subj,
+            body=body,
+            idempotency_scope="pos-2",
+        )
+
+    return {"called": called_count, "nearby": nearby_count}
+
+
+def schedule_queue_notifications(called_entry_id: UUID | str) -> None:
+    """Enqueue queue turn & proximity notifications strictly after DB commit."""
+    entry_id_str = str(called_entry_id)
+
+    def _enqueue() -> None:
+        try:
+            dispatch_queue_notifications_task.delay(entry_id_str)
+        except Exception as exc:
+            logger.warning(
+                "Unable to enqueue queue notifications (%s): %s",
+                entry_id_str,
+                exc,
+            )
+
+    transaction.on_commit(_enqueue)
