@@ -1,0 +1,9 @@
+node_modules/
+dist/
+dist-ssr/
+.vite/
+coverage/
+.env
+.env.*
+.git/
+npm-debug.log*
