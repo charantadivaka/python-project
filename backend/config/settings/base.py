@@ -199,6 +199,16 @@ CELERY_TASK_TRACK_STARTED = True
 CELERY_TASK_TIME_LIMIT = 300
 CELERY_BROKER_CONNECTION_RETRY_ON_STARTUP = True
 CELERY_BEAT_SCHEDULER = "django_celery_beat.schedulers:DatabaseScheduler"
+CELERY_BEAT_SCHEDULE = {
+    "send-upcoming-appointment-reminders": {
+        "task": "apps.notifications.tasks.send_upcoming_appointment_reminders",
+        "schedule": 300.0,
+    },
+    "sweep-stale-appointments": {
+        "task": "apps.notifications.tasks.sweep_stale_appointments",
+        "schedule": 300.0,
+    },
+}
 
 # Channels Layer
 CHANNEL_LAYERS_REDIS_URL = os.getenv(

@@ -1,8 +1,11 @@
 """Idempotent Celery tasks for Email & SMS booking and reminder notifications."""
 import logging
+from datetime import datetime, timedelta
+from datetime import timezone as dt_timezone
 from uuid import UUID
 
 from celery import shared_task
+from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 
@@ -172,3 +175,92 @@ def schedule_appointment_notification(
             )
 
     transaction.on_commit(_enqueue)
+
+
+def reminder_windows(
+    now_utc: datetime,
+) -> tuple[tuple[datetime, datetime], tuple[datetime, datetime]]:
+    """Compute (24h_window, 1h_window) UTC bounds around now_utc."""
+    w24 = (
+        now_utc + timedelta(hours=23, minutes=45),
+        now_utc + timedelta(hours=24, minutes=15),
+    )
+    w1 = (
+        now_utc + timedelta(minutes=45),
+        now_utc + timedelta(minutes=75),
+    )
+    return w24, w1
+
+
+@shared_task
+def send_upcoming_appointment_reminders(now_iso: str | None = None) -> dict[str, int]:
+    """Periodic task scanning CONFIRMED bookings for 24h and 1h Email/SMS reminders."""
+    effective_now = (
+        datetime.fromisoformat(now_iso).astimezone(dt_timezone.utc)
+        if now_iso
+        else datetime.now(dt_timezone.utc)
+    )
+    (w24_start, w24_end), (w1_start, w1_end) = reminder_windows(effective_now)
+    reminded_24h = 0
+    reminded_1h = 0
+
+    with transaction.atomic():
+        appts_24h = list(
+            Appointment.objects.select_for_update(skip_locked=True).filter(
+                status=Appointment.Status.CONFIRMED,
+                reminder_24h_sent_at__isnull=True,
+                start_at__gte=w24_start,
+                start_at__lte=w24_end,
+            )
+        )
+        for appt in appts_24h:
+            appt.reminder_24h_sent_at = effective_now
+            appt.save(update_fields=["reminder_24h_sent_at", "updated_at"])
+            schedule_appointment_notification(
+                appt.id, NotificationLog.EventType.REMINDER_24H
+            )
+            reminded_24h += 1
+
+        appts_1h = list(
+            Appointment.objects.select_for_update(skip_locked=True).filter(
+                status=Appointment.Status.CONFIRMED,
+                reminder_1h_sent_at__isnull=True,
+                start_at__gte=w1_start,
+                start_at__lte=w1_end,
+            )
+        )
+        for appt in appts_1h:
+            appt.reminder_1h_sent_at = effective_now
+            appt.save(update_fields=["reminder_1h_sent_at", "updated_at"])
+            schedule_appointment_notification(
+                appt.id, NotificationLog.EventType.REMINDER_1H
+            )
+            reminded_1h += 1
+
+    return {"reminded_24h": reminded_24h, "reminded_1h": reminded_1h}
+
+
+@shared_task
+def sweep_stale_appointments(now_iso: str | None = None) -> int:
+    """Periodic task marking overdue un-checked-in CONFIRMED appointments as NO_SHOW."""
+    effective_now = (
+        datetime.fromisoformat(now_iso).astimezone(dt_timezone.utc)
+        if now_iso
+        else datetime.now(dt_timezone.utc)
+    )
+    grace = timedelta(minutes=settings.APPOINTMENT_NO_SHOW_GRACE_MINUTES)
+    cutoff = effective_now - grace
+
+    with transaction.atomic():
+        stale = list(
+            Appointment.objects.select_for_update(skip_locked=True).filter(
+                status=Appointment.Status.CONFIRMED,
+                start_at__lt=cutoff,
+                queue_entry__isnull=True,
+            )
+        )
+        for appt in stale:
+            appt.status = Appointment.Status.NO_SHOW
+            appt.save(update_fields=["status", "updated_at"])
+
+    return len(stale)
