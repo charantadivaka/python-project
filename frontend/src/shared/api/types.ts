@@ -169,3 +169,48 @@ export interface AppointmentRecord {
   created_at: string;
   updated_at: string;
 }
+
+export type QueueStatus =
+  | "WAITING"
+  | "CALLED"
+  | "IN_SERVICE"
+  | "SKIPPED"
+  | "COMPLETED"
+  | "CANCELLED"
+  | "NO_SHOW";
+
+export interface QueueEntryRecord {
+  id: string;
+  location: string;
+  location_name: string;
+  location_slug: string;
+  service: string;
+  service_name: string;
+  provider: string | null;
+  provider_name: string | null;
+  appointment: string | null;
+  customer_name: string;
+  queue_date: string;
+  token_number: string;
+  priority_score: number;
+  status: QueueStatus;
+  counter_label: string;
+  recall_count: number;
+  position: number;
+  estimated_wait_minutes: number;
+  joined_at: string;
+  called_at: string | null;
+  service_started_at: string | null;
+  completed_at: string | null;
+}
+
+export interface QueueBoardSnapshot {
+  location: string;
+  location_name: string;
+  timezone: string;
+  queue_date: string;
+  active_counters: number;
+  now_serving: QueueEntryRecord[];
+  waiting: QueueEntryRecord[];
+  skipped: QueueEntryRecord[];
+}

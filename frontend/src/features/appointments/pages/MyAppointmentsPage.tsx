@@ -1,9 +1,11 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Calendar, CalendarPlus, Clock, MapPin, User } from "lucide-react";
+import { Calendar, CalendarPlus, Clock, MapPin, QrCode, User } from "lucide-react";
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 
+import { extractApiErrorMessage } from "../../../shared/api/client";
 import type { AppointmentRecord, AppointmentStatus } from "../../../shared/api/types";
+import { checkInAppointment } from "../../queue/api";
 import { fetchMyAppointments } from "../api";
 import { CancelModal } from "../CancelModal";
 import { RescheduleModal } from "../RescheduleModal";
@@ -33,11 +35,13 @@ function statusBadgeClass(status: AppointmentStatus): string {
 
 export function MyAppointmentsPage() {
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
   const [scope, setScope] = useState<"upcoming" | "past">("upcoming");
   const [cancelTarget, setCancelTarget] = useState<AppointmentRecord | null>(null);
   const [rescheduleTarget, setRescheduleTarget] =
     useState<AppointmentRecord | null>(null);
   const [banner, setBanner] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
   const appointmentsQuery = useQuery({
     queryKey: ["my-appointments", scope],
@@ -71,6 +75,14 @@ export function MyAppointmentsPage() {
       {banner && (
         <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
           {banner}
+        </div>
+      )}
+      {error && (
+        <div
+          role="alert"
+          className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700"
+        >
+          {error}
         </div>
       )}
 
@@ -175,6 +187,26 @@ export function MyAppointmentsPage() {
 
                 {canModify && (
                   <div className="flex items-center gap-2">
+                    {appt.status === "CONFIRMED" && (
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          setError(null);
+                          try {
+                            const ticket = await checkInAppointment(
+                              appt.reference_code
+                            );
+                            navigate(`/queue/ticket/${ticket.id}`);
+                          } catch (err) {
+                            setError(extractApiErrorMessage(err));
+                          }
+                        }}
+                        className="inline-flex items-center gap-1 rounded-lg bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-indigo-700"
+                      >
+                        <QrCode className="h-3.5 w-3.5" />
+                        Check In
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => setRescheduleTarget(appt)}

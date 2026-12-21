@@ -70,6 +70,9 @@ export function Layout() {
               <NavLink to="/book" className={navClass}>
                 Book
               </NavLink>
+              <NavLink to="/queue" className={navClass}>
+                Live Queue
+              </NavLink>
               <NavLink to="/my-appointments" className={navClass}>
                 My Appointments
               </NavLink>

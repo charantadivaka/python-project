@@ -9,6 +9,8 @@ import { RegisterPage } from "../features/auth/pages/RegisterPage";
 import { BookingWizardPage } from "../features/booking/pages/BookingWizardPage";
 import { LocationDetailPage } from "../features/locations/pages/LocationDetailPage";
 import { LocationsPage } from "../features/locations/pages/LocationsPage";
+import { LiveTicketPage } from "../features/queue/pages/LiveTicketPage";
+import { QueueCheckInPage } from "../features/queue/pages/QueueCheckInPage";
 import { HomePage } from "./HomePage";
 import { Layout } from "./Layout";
 
@@ -28,6 +30,7 @@ export function AppRoutes() {
         <Route path="/" element={<HomePage />} />
         <Route path="/locations" element={<LocationsPage />} />
         <Route path="/locations/:slug" element={<LocationDetailPage />} />
+        <Route path="/queue/ticket/:ticketId" element={<LiveTicketPage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
 
@@ -44,6 +47,14 @@ export function AppRoutes() {
           element={
             <ProtectedRoute>
               <BookingWizardPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/queue"
+          element={
+            <ProtectedRoute>
+              <QueueCheckInPage />
             </ProtectedRoute>
           }
         />
