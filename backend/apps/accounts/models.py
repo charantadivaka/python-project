@@ -3,15 +3,9 @@ import uuid
 from typing import Any
 
 from django.contrib.auth.models import AbstractBaseUser, BaseUserManager, PermissionsMixin
-from django.core.validators import RegexValidator
 from django.db import models
 
-from apps.core.validators import validate_iana_timezone
-
-phone_validator = RegexValidator(
-    regex=r"^\+?[1-9]\d{6,14}$",
-    message="Phone number must be in E.164 format (e.g. +15551234567).",
-)
+from apps.core.validators import phone_validator, validate_iana_timezone
 
 
 class UserManager(BaseUserManager["User"]):
