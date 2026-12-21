@@ -231,3 +231,92 @@ export interface NotificationLogRecord {
   sent_at: string | null;
   created_at: string;
 }
+
+export interface AnalyticsOverview {
+  start_date: string;
+  end_date: string;
+  location: string;
+  total_appointments: number;
+  confirmed_appointments: number;
+  completed_appointments: number;
+  cancelled_appointments: number;
+  no_show_appointments: number;
+  cancellation_rate_percent: number;
+  no_show_rate_percent: number;
+  utilization_percent: number;
+  total_queue_entries: number;
+  walkin_queue_entries: number;
+  scheduled_queue_entries: number;
+  avg_wait_minutes: number;
+  avg_service_minutes: number;
+}
+
+export interface AnalyticsTrendPoint {
+  date: string;
+  bookings: number;
+  completed: number;
+  cancelled: number;
+  no_show: number;
+  walkins: number;
+}
+
+export interface AnalyticsTrendsResponse {
+  start_date: string;
+  end_date: string;
+  location: string;
+  series: AnalyticsTrendPoint[];
+}
+
+export interface AnalyticsPeakHourPoint {
+  hour: number;
+  label: string;
+  appointments: number;
+  walkins: number;
+  total: number;
+}
+
+export interface AnalyticsPeakHoursResponse {
+  start_date: string;
+  end_date: string;
+  location: string;
+  hours: AnalyticsPeakHourPoint[];
+}
+
+export interface AnalyticsServiceBreakdown {
+  service_id: string;
+  service_name: string;
+  location_name: string;
+  bookings: number;
+  completed: number;
+  estimated_revenue: string;
+}
+
+export interface AnalyticsProviderBreakdown {
+  provider_id: string;
+  provider_name: string;
+  location_name: string;
+  total_bookings: number;
+  completed_bookings: number;
+  no_show_bookings: number;
+  avg_service_minutes: number;
+}
+
+export interface AnalyticsBreakdownResponse {
+  start_date: string;
+  end_date: string;
+  location: string;
+  by_service: AnalyticsServiceBreakdown[];
+  by_provider: AnalyticsProviderBreakdown[];
+}
+
+export interface AuditLogRecord {
+  id: string;
+  actor: string | null;
+  actor_email: string | null;
+  action: string;
+  entity_type: string;
+  entity_id: string;
+  metadata: Record<string, unknown>;
+  created_at: string;
+}
+

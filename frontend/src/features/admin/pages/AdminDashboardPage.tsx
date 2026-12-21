@@ -1,5 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Bell, Building2, CalendarClock, Layers, Trash2 } from "lucide-react";
+import {
+  BarChart3,
+  Bell,
+  Building2,
+  CalendarClock,
+  Layers,
+  ShieldCheck,
+  Trash2,
+} from "lucide-react";
 import { useState, type FormEvent } from "react";
 
 import { extractApiErrorMessage } from "../../../shared/api/client";
@@ -15,8 +23,16 @@ import {
   availabilityRulesApi,
   timeOffApi,
 } from "../api";
+import { AdminAnalyticsPanel } from "../components/AdminAnalyticsPanel";
+import { AdminAuditLogPanel } from "../components/AdminAuditLogPanel";
 
-type AdminTab = "branches" | "services" | "schedules" | "notifications";
+type AdminTab =
+  | "analytics"
+  | "branches"
+  | "services"
+  | "schedules"
+  | "notifications"
+  | "audit";
 
 const DAY_NAMES = [
   "Monday",
@@ -250,9 +266,11 @@ export function AdminDashboardPage() {
 
   const tabs: Array<{ id: AdminTab; label: string; icon: typeof Building2 }> = [
     { id: "branches", label: "Branches", icon: Building2 },
+    { id: "analytics", label: "Analytics", icon: BarChart3 },
     { id: "services", label: "Services", icon: Layers },
     { id: "schedules", label: "Providers & Schedules", icon: CalendarClock },
     { id: "notifications", label: "Notifications", icon: Bell },
+    { id: "audit", label: "Audit Logs", icon: ShieldCheck },
   ];
 
   return (
@@ -262,7 +280,7 @@ export function AdminDashboardPage() {
           Organization Admin Setup
         </h1>
         <p className="mt-1 text-sm text-slate-600">
-          Configure branches, bookable services, and provider availability.
+          Monitor utilization analytics, configure branches and services, and inspect audit logs.
         </p>
       </div>
 
@@ -755,6 +773,16 @@ export function AdminDashboardPage() {
           )}
         </div>
       )}
+
+      {activeTab === "analytics" && (
+        <AdminAnalyticsPanel
+          locations={locationsQuery.data ?? []}
+          onFeedback={setFeedback}
+          onError={setError}
+        />
+      )}
+
+      {activeTab === "audit" && <AdminAuditLogPanel />}
     </div>
   );
 }
