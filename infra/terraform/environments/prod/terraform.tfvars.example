@@ -1,0 +1,11 @@
+project_name           = "smartqueue"
+aws_region             = "us-east-1"
+image_tag              = "v0.1.0"
+acm_certificate_arn    = "arn:aws:acm:us-east-1:123456789012:certificate/replace-me"
+allowed_hosts          = "app.example.com"
+cors_allowed_origins   = "https://app.example.com"
+csrf_trusted_origins   = "https://app.example.com"
+default_from_email     = "noreply@example.com"
+desired_api_count      = 2
+desired_frontend_count = 2
+desired_worker_count   = 2

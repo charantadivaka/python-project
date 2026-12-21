@@ -1,0 +1,8 @@
+project_name          = "smartqueue"
+aws_region            = "us-east-1"
+image_tag             = "latest"
+enable_nat_gateway    = false
+desired_service_count = 0
+default_from_email    = "noreply@example.com"
+cors_allowed_origins  = "http://localhost:5173"
+csrf_trusted_origins  = "http://localhost:5173"
