@@ -18,17 +18,24 @@ export function HomePage() {
 
       <div className="mt-6 flex flex-wrap gap-3">
         <Link
-          to={isAuthenticated ? "/book" : "/register"}
+          to="/locations"
           className="rounded-lg bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700"
         >
-          {isAuthenticated ? "Book an Appointment" : "Get Started — Create Account"}
+          Browse Branches &amp; Services
         </Link>
-        {!isAuthenticated && (
+        {!isAuthenticated ? (
           <Link
-            to="/login"
+            to="/register"
             className="rounded-lg border border-slate-300 px-5 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
           >
-            Sign In
+            Create Account
+          </Link>
+        ) : (
+          <Link
+            to="/book"
+            className="rounded-lg border border-slate-300 px-5 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+          >
+            Book an Appointment
           </Link>
         )}
       </div>
